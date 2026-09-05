@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Calorie Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen p-4 flex justify-center items-center">
+
+  <div class="max-w-md w-full bg-slate-800 border border-slate-700 rounded-3xl p-6 shadow-2xl space-y-6">
+    
+    <!-- Header -->
+    <div class="text-center">
+      <h1 class="text-2xl font-bold bg-gradient-to-r from-emerald-400 to-teal-200 bg-clip-text text-transparent">
+        Calorie Tracker
+      </h1>
+      <p class="text-xs text-slate-400 mt-1">AI Food Logging with Cloud History</p>
+    </div>
+
+    <!-- VIEW 1: Profile Selection Screen -->
+    <div id="profileView" class="space-y-4">
+      <div class="bg-slate-900/80 border border-slate-700/60 rounded-2xl p-4 space-y-3">
+        <label class="block text-xs font-semibold text-slate-300">Choose Profile</label>
+        <select id="userDropdown" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+          <option value="" disabled selected>Loading profiles...</option>
+        </select>
+        <button id="selectProfileBtn" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 rounded-xl text-xs transition-colors">
+          Continue with Selected Profile
+        </button>
+      </div>
+
+      <div class="text-center text-xs text-slate-500 font-semibold">— OR CREATE NEW —</div>
+
+      <div class="bg-slate-900/80 border border-slate-700/60 rounded-2xl p-4 space-y-3">
+        <label class="block text-xs font-semibold text-slate-300">New Profile Name</label>
+        <div class="flex gap-2">
+          <input type="text" id="newUserNameInput" placeholder="e.g. Sarah" class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+          <button id="createProfileBtn" class="bg-slate-700 hover:bg-slate-600 text-emerald-400 border border-slate-600 font-bold px-4 py-2 rounded-xl text-xs transition-colors">
+            Create
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 2: Meal Capture & Dashboard (Hidden initially) -->
+    <div id="mainDashboardView" class="hidden space-y-5">
+      
+      <!-- User Bar -->
+      <div class="flex items-center justify-between bg-slate-900/90 border border-slate-700/60 rounded-2xl p-3.5">
+        <div>
+          <span class="text-[10px] text-slate-400 uppercase font-semibold">Active User</span>
+          <p id="activeUserLabel" class="text-base font-bold text-emerald-400 capitalize">--</p>
+        </div>
+        <button id="switchUserBtn" class="text-xs text-slate-400 hover:text-slate-200 underline">
+          Switch User
+        </button>
+      </div>
+
+      <!-- Hidden Native File Pickers -->
+      <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden">
+      <input type="file" id="galleryInput" accept="image/*" class="hidden">
+
+      <!-- Preview Window -->
+      <div class="border-2 border-dashed border-slate-700 rounded-2xl p-3 text-center bg-slate-900/40 min-h-[140px] flex items-center justify-center relative overflow-hidden">
+        <div id="uploadPrompt" class="text-slate-500 text-xs">No food photo selected</div>
+        <img id="imagePreview" class="hidden w-full h-44 object-cover rounded-xl" alt="Preview">
+      </div>
+
+      <!-- Dual Action Buttons -->
+      <div class="grid grid-cols-2 gap-3">
+        <button id="cameraBtn" class="bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 border border-slate-600 transition-all">
+          <span>📷 Take Photo</span>
+        </button>
+        <button id="galleryBtn" class="bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 border border-slate-600 transition-all">
+          <span>📁 Upload Image</span>
+        </button>
+      </div>
+
+      <!-- Analyze Button -->
+      <button id="scanBtn" disabled class="w-full bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-700 disabled:text-slate-500 text-slate-950 font-bold py-3 rounded-xl transition-all text-xs shadow-lg shadow-emerald-500/10">
+        Analyze Meal
+      </button>
+
+      <!-- Scan Result Bottom Card -->
+      <div id="resultBox" class="hidden bg-slate-900 border border-slate-700 rounded-2xl p-4 space-y-3">
+        <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+          <h3 id="dishName" class="text-sm font-bold text-emerald-400">--</h3>
+          <span id="calories" class="text-xs font-bold bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded-md">0 kcal</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center text-xs">
+          <div class="bg-slate-800/60 p-2 rounded-lg"><p class="text-[10px] text-slate-500 uppercase">Protein</p><p id="protein" class="font-bold text-rose-400">0g</p></div>
+          <div class="bg-slate-800/60 p-2 rounded-lg"><p class="text-[10px] text-slate-500 uppercase">Carbs</p><p id="carbs" class="font-bold text-amber-400">0g</p></div>
+          <div class="bg-slate-800/60 p-2 rounded-lg"><p class="text-[10px] text-slate-500 uppercase">Fat</p><p id="fat" class="font-bold text-cyan-400">0g</p></div>
+        </div>
+
+        <button id="saveMealBtn" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-600 text-emerald-400 text-xs font-semibold py-2.5 rounded-xl transition-colors">
+          + Save to User History
+        </button>
+      </div>
+
+      <!-- Show Entire History Trigger -->
+      <button id="showHistoryBtn" class="w-full border border-slate-700 hover:bg-slate-800/60 text-slate-300 font-semibold py-2.5 rounded-xl text-xs transition-colors">
+        📜 Show Entire Meal History
+      </button>
+
+      <!-- History List Modal/Container -->
+      <div id="historyContainer" class="hidden border-t border-slate-700/60 pt-4 space-y-2">
+        <h4 class="text-xs font-bold text-slate-300">Complete Logged Meals</h4>
+        <div id="historyList" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
