@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Calorie Scanner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex items-center justify-center p-4">
+
+  <div class="max-w-md w-full bg-slate-800 border border-slate-700 rounded-2xl p-6 shadow-2xl">
+    <h1 class="text-2xl font-bold text-center mb-1 bg-gradient-to-r from-emerald-400 to-teal-200 bg-clip-text text-transparent">
+      AI Meal Scanner
+    </h1>
+    <p class="text-xs text-slate-400 text-center mb-6">Capture or upload a meal photo to calculate macros</p>
+
+    <!-- API Key Input -->
+    <!-- <div class="mb-4">
+      <label class="block text-xs font-semibold text-slate-300 mb-1">Gemini API Key</label>
+      <input type="password" id="apiKey" placeholder="AIzaSy..." 
+        class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500">
+    </div> -->
+
+    <!-- Hidden Native File Inputs -->
+    <!-- 1. Direct Camera Capture -->
+    <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleFile(this.files[0])">
+    <!-- 2. File / Gallery Upload -->
+    <input type="file" id="galleryInput" accept="image/*" class="hidden" onchange="handleFile(this.files[0])">
+
+    <!-- Image Preview Area -->
+    <div id="previewContainer" class="border-2 border-dashed border-slate-700 rounded-xl p-4 text-center bg-slate-900/50 min-h-[160px] flex items-center justify-center relative overflow-hidden mb-4">
+      <div id="uploadPrompt" class="space-y-1">
+        <svg class="w-8 h-8 mx-auto text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+        </svg>
+        <p class="text-xs text-slate-400">No image selected yet</p>
+      </div>
+      <img id="imagePreview" class="hidden w-full h-48 object-cover rounded-lg" alt="Food preview" />
+    </div>
+
+    <!-- Dual Action Buttons: Camera vs Upload -->
+    <div class="grid grid-cols-2 gap-3 mb-4">
+      <button type="button" onclick="document.getElementById('cameraInput').click()"
+        class="bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2 border border-slate-600 transition-all active:scale-[0.98]">
+        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h0.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+          <circle cx="12" cy="13" r="3"/>
+        </svg>
+        <span>Take Photo</span>
+      </button>
+
+      <button type="button" onclick="document.getElementById('galleryInput').click()"
+        class="bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2 border border-slate-600 transition-all active:scale-[0.98]">
+        <svg class="w-4 h-4 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+        </svg>
+        <span>Upload File</span>
+      </button>
+    </div>
+
+    <!-- Submit Analysis Button -->
+    <button id="scanBtn" onclick="analyzeFood()" disabled
+      class="w-full bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-700 disabled:text-slate-500 text-slate-950 font-bold py-3 rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/10">
+      <span>Analyze Meal</span>
+    </button>
+
+    <!-- Macro Output Card -->
+    <div id="resultBox" class="hidden mt-6 bg-slate-900 border border-slate-700 rounded-xl p-4 animate-in">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-2 mb-3">
+        <h2 id="dishName" class="text-base font-bold text-emerald-400">--</h2>
+        <span id="calories" class="text-xs font-bold bg-emerald-500/10 text-emerald-400 px-2.5 py-1 rounded-full">0 kcal</span>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 text-center">
+        <div class="bg-slate-800/80 p-2 rounded-lg border border-slate-800">
+          <p class="text-[10px] text-slate-400 uppercase font-semibold">Protein</p>
+          <p id="protein" class="text-sm font-bold text-rose-400">0g</p>
+        </div>
+        <div class="bg-slate-800/80 p-2 rounded-lg border border-slate-800">
+          <p class="text-[10px] text-slate-400 uppercase font-semibold">Carbs</p>
+          <p id="carbs" class="text-sm font-bold text-amber-400">0g</p>
+        </div>
+        <div class="bg-slate-800/80 p-2 rounded-lg border border-slate-800">
+          <p class="text-[10px] text-slate-400 uppercase font-semibold">Fat</p>
+          <p id="fat" class="text-sm font-bold text-cyan-400">0g</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let base64Image = null;
+
+    function handleFile(file) {
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          // Client-side resize & compression to max 800px
+          const canvas = document.createElement('canvas');
+          const MAX_SIZE = 800;
+          let width = img.width;
+          let height = img.height;
+
+          if (width > height && width > MAX_SIZE) {
+            height *= MAX_SIZE / width;
+            width = MAX_SIZE;
+          } else if (height > MAX_SIZE) {
+            width *= MAX_SIZE / height;
+            height = MAX_SIZE;
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          // Get compressed Base64 JPEG data
+          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.8);
+          base64Image = compressedDataUrl.split(',')[1];
+
+          // UI update
+          document.getElementById('uploadPrompt').classList.add('hidden');
+          const preview = document.getElementById('imagePreview');
+          preview.src = compressedDataUrl;
+          preview.classList.remove('hidden');
+          document.getElementById('scanBtn').disabled = false;
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function analyzeFood() {
+      // const apiKey = document.getElementById('apiKey').value.trim();
+      // if (!apiKey) {
+      //   alert("Please enter a valid Gemini API Key.");
+      //   return;
+      // }
+
+      const scanBtn = document.getElementById('scanBtn');
+      scanBtn.disabled = true;
+      scanBtn.innerText = "Analyzing meal with AI...";
+
+      const prompt = `Analyze this food image and estimate the nutrients.
+Return ONLY a raw JSON object with this exact structure (no markdown fences or extra text):
+{
+  "dish_name": "String",
+  "calories": number,
+  "protein_g": number,
+  "carbs_g": number,
+  "fat_g": number
+}`;
+
+      try {
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=AQ.Ab8RN6JWtsOo3syBPTxrw60lqfWtOza9Aui80WFiA6KyUxjYgw`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: "image/jpeg", data: base64Image } }
+              ]
+            }]
+          })
+        });
+
+        const data = await response.json();
+        console.info(data);
+        const rawText = data.candidates[0].content.parts[0].text.trim();
+        const jsonString = rawText.replace(/```json|```/g, '').trim();
+        const result = JSON.parse(jsonString);
+
+        // Populate Result Card
+        document.getElementById('dishName').innerText = result.dish_name;
+        document.getElementById('calories').innerText = `${result.calories} kcal`;
+        document.getElementById('protein').innerText = `${result.protein_g}g`;
+        document.getElementById('carbs').innerText = `${result.carbs_g}g`;
+        document.getElementById('fat').innerText = `${result.fat_g}g`;
+
+        document.getElementById('resultBox').classList.remove('hidden');
+      } catch (err) {
+        alert("Failed to analyze image. Please ensure your API key is correct.");
+        console.error(err);
+      } finally {
+        scanBtn.disabled = false;
+        scanBtn.innerText = "Analyze Meal";
+      }
+    }
+  </script>
+</body>
+</html>
