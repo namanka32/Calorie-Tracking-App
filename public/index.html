@@ -15,7 +15,7 @@
       <h1 class="text-2xl font-bold bg-gradient-to-r from-emerald-400 to-teal-200 bg-clip-text text-transparent">
         Calorie Tracker
       </h1>
-      <p class="text-xs text-slate-400 mt-1">AI Food Logging with Cloud History</p>
+      <p class="text-xs text-slate-400 mt-1">AI Food Logging with Auto-Save</p>
     </div>
 
     <!-- VIEW 1: Profile Selection Screen -->
@@ -43,7 +43,7 @@
       </div>
     </div>
 
-    <!-- VIEW 2: Meal Capture & Dashboard (Hidden initially) -->
+    <!-- VIEW 2: Meal Capture & Dashboard -->
     <div id="mainDashboardView" class="hidden space-y-5">
       
       <!-- User Bar -->
@@ -82,10 +82,13 @@
         Analyze Meal
       </button>
 
-      <!-- Scan Result Bottom Card -->
+      <!-- Scan Result Card (Auto-saved) -->
       <div id="resultBox" class="hidden bg-slate-900 border border-slate-700 rounded-2xl p-4 space-y-3">
         <div class="flex justify-between items-center border-b border-slate-800 pb-2">
-          <h3 id="dishName" class="text-sm font-bold text-emerald-400">--</h3>
+          <div>
+            <h3 id="dishName" class="text-sm font-bold text-emerald-400">--</h3>
+            <span id="saveStatus" class="text-[10px] text-emerald-500 font-medium">✓ Auto-saved to history</span>
+          </div>
           <span id="calories" class="text-xs font-bold bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded-md">0 kcal</span>
         </div>
 
@@ -94,10 +97,6 @@
           <div class="bg-slate-800/60 p-2 rounded-lg"><p class="text-[10px] text-slate-500 uppercase">Carbs</p><p id="carbs" class="font-bold text-amber-400">0g</p></div>
           <div class="bg-slate-800/60 p-2 rounded-lg"><p class="text-[10px] text-slate-500 uppercase">Fat</p><p id="fat" class="font-bold text-cyan-400">0g</p></div>
         </div>
-
-        <button id="saveMealBtn" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-600 text-emerald-400 text-xs font-semibold py-2.5 rounded-xl transition-colors">
-          + Save to User History
-        </button>
       </div>
 
       <!-- Show Entire History Trigger -->

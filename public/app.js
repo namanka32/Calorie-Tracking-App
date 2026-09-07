@@ -1,6 +1,5 @@
 let activeUser = null;
 let base64Image = null;
-let currentMealResult = null;
 
 // DOM Elements
 const profileView = document.getElementById('profileView');
@@ -26,7 +25,7 @@ const calories = document.getElementById('calories');
 const protein = document.getElementById('protein');
 const carbs = document.getElementById('carbs');
 const fat = document.getElementById('fat');
-const saveMealBtn = document.getElementById('saveMealBtn');
+const saveStatus = document.getElementById('saveStatus');
 
 const showHistoryBtn = document.getElementById('showHistoryBtn');
 const historyContainer = document.getElementById('historyContainer');
@@ -129,13 +128,14 @@ function handleImage(file) {
       imagePreview.src = compressed;
       imagePreview.classList.remove('hidden');
       scanBtn.disabled = false;
+      resultBox.classList.add('hidden');
     };
     img.src = e.target.result;
   };
   reader.readAsDataURL(file);
 }
 
-// 4. Trigger Server-Side Gemini Analysis
+// 4. Trigger Server-Side Gemini Analysis & Conditional Auto-Save
 scanBtn.addEventListener('click', async () => {
   if (!base64Image) return;
 
@@ -151,14 +151,30 @@ scanBtn.addEventListener('click', async () => {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
 
-    currentMealResult = data;
+    // If AI confirms image is NOT food:
+    if (!data.is_food) {
+      alert('No food detected in this image. Meal was not added to history.');
+      resetScanState();
+      return;
+    }
+
+    // Display Nutrition
     dishName.innerText = data.dish_name;
     calories.innerText = `${data.calories} kcal`;
     protein.innerText = `${data.protein}g`;
     carbs.innerText = `${data.carbs}g`;
     fat.innerText = `${data.fat}g`;
-
+    saveStatus.innerText = '✓ Auto-saved to history';
+    saveStatus.className = 'text-[10px] text-emerald-400 font-medium';
     resultBox.classList.remove('hidden');
+
+    // Automatically persist to Turso
+    await autoSaveMeal(data);
+
+    // Refresh history if already open
+    if (!historyContainer.classList.contains('hidden')) {
+      await loadHistory();
+    }
   } catch (err) {
     alert(err.message || 'Error scanning photo');
   } finally {
@@ -167,34 +183,30 @@ scanBtn.addEventListener('click', async () => {
   }
 });
 
-// 5. Save to user_history
-saveMealBtn.addEventListener('click', async () => {
-  if (!currentMealResult || !activeUser) return;
-
+async function autoSaveMeal(mealData) {
   try {
     const res = await fetch('/api/history', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         user_name: activeUser,
-        dish_name: currentMealResult.dish_name,
-        calories: currentMealResult.calories,
-        protein: currentMealResult.protein,
-        carbs: currentMealResult.carbs,
-        fat: currentMealResult.fat,
+        dish_name: mealData.dish_name,
+        calories: mealData.calories,
+        protein: mealData.protein,
+        carbs: mealData.carbs,
+        fat: mealData.fat,
       }),
     });
 
-    if (!res.ok) throw new Error('Failed to save meal');
-    alert('Meal saved to your history!');
-    resultBox.classList.add('hidden');
-    resetScanState();
+    if (!res.ok) throw new Error('Auto-save failed');
   } catch (err) {
-    alert(err.message);
+    console.error('Failed to auto-save:', err);
+    saveStatus.innerText = '⚠ Failed to save to database';
+    saveStatus.className = 'text-[10px] text-rose-400 font-medium';
   }
-});
+}
 
-// 6. Fetch and Render Entire History
+// 5. Fetch and Render History
 showHistoryBtn.addEventListener('click', async () => {
   if (historyContainer.classList.contains('hidden')) {
     historyContainer.classList.remove('hidden');
@@ -234,7 +246,6 @@ async function loadHistory() {
 
 function resetScanState() {
   base64Image = null;
-  currentMealResult = null;
   imagePreview.src = '';
   imagePreview.classList.add('hidden');
   uploadPrompt.classList.remove('hidden');

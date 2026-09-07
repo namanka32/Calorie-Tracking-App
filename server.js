@@ -45,6 +45,43 @@ async function initDb() {
 }
 initDb().catch(console.error);
 
+// Helper for exponential delay with jitter
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function callGeminiWithBackoff(ai, requestConfig, maxRetries = 3, initialDelayMs = 1000) {
+  let attempt = 0;
+  let delay = initialDelayMs;
+
+  while (attempt < maxRetries) {
+    try {
+      attempt++;
+      return await ai.models.generateContent(requestConfig);
+    } catch (err) {
+      // Check for 503 (UNAVAILABLE), 429 (RESOURCE_EXHAUSTED / Rate Limit), or transient network dropouts
+      const isTransient = 
+        err?.status === 503 || 
+        err?.status === 429 || 
+        err?.message?.includes('503') || 
+        err?.message?.includes('429') ||
+        err?.message?.includes('UNAVAILABLE') ||
+        err?.message?.includes('high demand');
+
+      if (isTransient && attempt < maxRetries) {
+        // Add random jitter (+/- 20%) to avoid thundering herd problem
+        const jitter = delay * (0.8 + Math.random() * 0.4);
+        console.warn(`[Gemini 503/429] Attempt ${attempt} failed due to high demand. Retrying in ${Math.round(jitter)}ms...`);
+        
+        await wait(jitter);
+        delay *= 2; // Exponential growth: 1s -> 2s -> 4s
+        continue;
+      }
+
+      // If it's not a transient error or retries are exhausted, bubble up
+      throw err;
+    }
+  }
+}
+
 // 1. Get all profiles
 app.get('/api/users', async (req, res) => {
   try {
@@ -76,13 +113,15 @@ app.post('/api/users', async (req, res) => {
 });
 
 // 3. Analyze Image with Gemini Vision using Render ENV Key
+// 3. Analyze Image with Gemini Vision (Configured to gemini-3.6-flash with backoff)
 app.post('/api/analyze', async (req, res) => {
   const { imageBase64 } = req.body;
   if (!imageBase64) return res.status(400).json({ error: 'Image is required' });
 
   try {
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-    const response = await ai.models.generateContent({
+
+    const requestConfig = {
       model: 'gemini-3.6-flash',
       contents: [
         {
@@ -107,13 +146,18 @@ app.post('/api/analyze', async (req, res) => {
           required: ['dish_name', 'calories', 'protein', 'carbs', 'fat'],
         },
       },
-    });
+    };
+
+    // Execute via retry loop (up to 3 attempts on 503/429 spikes)
+    const response = await callGeminiWithBackoff(ai, requestConfig, 3, 1000);
 
     const parsed = JSON.parse(response.text);
     res.json(parsed);
   } catch (err) {
-    console.error('Gemini Analysis Error:', err);
-    res.status(500).json({ error: 'Failed to analyze meal' });
+    console.error('Gemini Analysis Error (Final):', err);
+    res.status(503).json({ 
+      error: 'The AI service is temporarily busy. Please try scanning again shortly.' 
+    });
   }
 });
 
