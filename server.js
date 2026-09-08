@@ -112,7 +112,6 @@ app.post('/api/users', async (req, res) => {
   }
 });
 
-// 3. Analyze Image with Gemini Vision using Render ENV Key
 // 3. Analyze Image with Gemini Vision (Configured to gemini-3.6-flash with backoff)
 app.post('/api/analyze', async (req, res) => {
   const { imageBase64 } = req.body;
@@ -127,7 +126,9 @@ app.post('/api/analyze', async (req, res) => {
         {
           role: 'user',
           parts: [
-            { text: 'Analyze this food photo. Estimate total calories and macronutrients.' },
+            {
+              text: 'Analyze this photo. Determine if it depicts edible food or a meal. If it is food, set is_food to true, identify dish_name, and estimate nutritional values. If it is NOT food, set is_food to false, set dish_name to "Not food", and zero out the nutrition metrics.'
+            },
             { inlineData: { mimeType: 'image/jpeg', data: imageBase64 } },
           ],
         },
@@ -137,20 +138,19 @@ app.post('/api/analyze', async (req, res) => {
         responseSchema: {
           type: Type.OBJECT,
           properties: {
+            is_food: { type: Type.BOOLEAN, description: 'True if food is identified, false otherwise' },
             dish_name: { type: Type.STRING },
             calories: { type: Type.INTEGER },
             protein: { type: Type.INTEGER },
             carbs: { type: Type.INTEGER },
             fat: { type: Type.INTEGER },
           },
-          required: ['dish_name', 'calories', 'protein', 'carbs', 'fat'],
+          required: ['is_food', 'dish_name', 'calories', 'protein', 'carbs', 'fat'],
         },
       },
     };
 
-    // Execute via retry loop (up to 3 attempts on 503/429 spikes)
     const response = await callGeminiWithBackoff(ai, requestConfig, 3, 1000);
-
     const parsed = JSON.parse(response.text);
     res.json(parsed);
   } catch (err) {
