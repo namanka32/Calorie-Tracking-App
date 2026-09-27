@@ -5,114 +5,259 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AI Calorie Tracker</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Hide scrollbar for cleanly rendered wheel list */
+    #wheelList::-webkit-scrollbar {
+      display: none;
+    }
+    .wheel-item {
+      transition: transform 0.2s ease-out, opacity 0.2s ease-out, filter 0.2s ease-out;
+    }
+  </style>
 </head>
-<body class="bg-slate-900 text-slate-100 min-h-screen p-4 flex justify-center items-center">
+<body class="relative min-h-[100dvh] w-full flex flex-col items-center bg-violet-950 text-slate-100 p-4 pb-16 antialiased selection:bg-purple-500 selection:text-white">
 
-  <div class="max-w-md w-full bg-slate-800 border border-slate-700 rounded-3xl p-6 shadow-2xl space-y-6">
-    
-    <!-- Header -->
-    <div class="text-center">
-      <h1 class="text-2xl font-bold bg-gradient-to-r from-emerald-400 to-teal-200 bg-clip-text text-transparent">
-        Calorie Tracker
+  <!-- Fixed Ambient Background Layer -->
+  <div class="fixed inset-0 -z-10 h-[100dvh] w-screen overflow-hidden pointer-events-none">
+    <img 
+      src="/background.jpeg" 
+      alt="Food Pattern" 
+      class="w-full h-full object-cover object-center brightness-50 contrast-125 filter blur-[1px]"
+    />
+    <div class="absolute inset-0 bg-gradient-to-b from-purple-950/75 via-slate-950/85 to-slate-950"></div>
+    <div id="ambientQuotesLayer" class="absolute inset-0 overflow-hidden select-none pointer-events-none"></div>
+  </div>
+
+  <!-- Primary Vertical Feed Container -->
+  <main class="w-full max-w-md flex flex-col gap-4 relative z-10">
+
+    <!-- App Brand & Title -->
+    <header class="text-center py-2">
+      <h1 class="text-2xl font-black tracking-tight bg-gradient-to-r from-purple-400 via-pink-300 to-emerald-300 bg-clip-text text-transparent">
+        Oise Loses Fat
       </h1>
-      <p class="text-xs text-slate-400 mt-1">AI Food Logging with Auto-Save</p>
-    </div>
+      <p class="text-xs text-purple-300/60 font-medium">Powered by Oise.ai</p>
+    </header>
 
-    <!-- VIEW 1: Profile Selection Screen -->
-    <div id="profileView" class="space-y-4">
-      <div class="bg-slate-900/80 border border-slate-700/60 rounded-2xl p-4 space-y-3">
-        <label class="block text-xs font-semibold text-slate-300">Choose Profile</label>
-        <select id="userDropdown" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+    <!-- SECTION 1: Profile Selection / Creation View -->
+    <section id="profileView" class="bg-violet-950/20 backdrop-blur-xl border border-purple-500/20 rounded-3xl p-5 shadow-xl shadow-purple-950/20 space-y-4">
+      <div class="space-y-1">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300">Choose Profile</h2>
+        <p class="text-xs text-slate-400">Select an existing account or start fresh</p>
+      </div>
+
+      <div class="space-y-3">
+        <!-- <select id="userDropdown" class="w-full bg-slate-950/60 border border-slate-700/80 rounded-2xl px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-purple-500 transition-colors">
           <option value="" disabled selected>Loading profiles...</option>
-        </select>
-        <button id="selectProfileBtn" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 rounded-xl text-xs transition-colors">
+        </select> -->
+        <button id="openPickerBtn" type="button" class="w-full bg-slate-950/60 hover:bg-slate-900/80 border border-purple-500/30 rounded-2xl px-4 py-3.5 flex items-center justify-between text-slate-200 transition-all shadow-inner">
+          <div class="flex items-center gap-2.5">
+            <span class="text-lg">👤</span>
+            <span id="selectedProfileLabel" class="text-sm font-bold text-purple-300">Select Profile</span>
+          </div>
+          <!-- <span class="text-xs text-purple-400 font-semibold">Change ↕</span> -->
+        </button>
+        <!-- <button id="selectProfileBtn" class="w-full bg-purple-600 hover:bg-purple-500 text-white font-semibold py-3 rounded-2xl text-sm transition-all shadow-lg shadow-purple-900/30">
+          Continue with Selected Profile
+        </button> -->
+      </div>
+
+      <div class="relative flex py-1 items-center">
+        <div class="flex-grow border-t border-slate-800"></div>
+        <span class="flex-shrink mx-3 text-[11px] text-slate-500 uppercase tracking-widest font-semibold">Or</span>
+        <div class="flex-grow border-t border-slate-800"></div>
+      </div>
+
+      <div class="space-y-3">
+        <input 
+          type="text" 
+          id="newUserNameInput" 
+          placeholder="New profile name (e.g. Alex)" 
+          class="w-full bg-slate-950/60 border border-slate-700/80 rounded-2xl px-4 py-3 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-purple-500 transition-colors"
+        />
+        <button id="createProfileBtn" class="w-full bg-purple-600 hover:bg-purple-500 text-white font-semibold py-3 rounded-2xl text-sm transition-all shadow-lg shadow-purple-900/40">
+          Create New Profile
+        </button>
+      </div>
+    </section>
+
+    <!-- WHEEL PICKER OVERLAY MODAL -->
+    <div id="wheelModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+      <div class="bg-violet-950/90 border border-purple-500/30 rounded-3xl p-6 w-full max-w-sm shadow-2xl space-y-4 text-center">
+        <div>
+          <h3 class="text-base font-bold text-slate-100">Select Active Profile</h3>
+          <p class="text-xs text-slate-400">Scroll to align profile in middle</p>
+        </div>
+
+        <!-- The 3D Scroll Wheel Container -->
+        <div class="relative h-56 my-2 overflow-hidden flex items-center justify-center">
+          <!-- Fixed Focus Ring Frame Highlight -->
+          <div class="absolute inset-x-0 h-14 bg-purple-500/20 border-y-2 border-purple-400/80 rounded-2xl pointer-events-none z-10 shadow-lg shadow-purple-500/10"></div>
+          
+          <!-- Scrollable list with perspective 3D effect -->
+          <div id="wheelList" class="h-full w-full overflow-y-scroll snap-y snap-mandatory scrollbar-none py-20 space-y-3" style="scrollbar-width: none; -ms-overflow-style: none;">
+            <!-- Dynamic wheel profile items inserted here via JS -->
+          </div>
+        </div>
+
+        <button id="confirmWheelBtn" class="w-full bg-purple-600 hover:bg-purple-500 text-white font-semibold py-3 rounded-2xl text-sm transition-all shadow-lg shadow-purple-900/40">
           Continue with Selected Profile
         </button>
       </div>
-
-      <div class="text-center text-xs text-slate-500 font-semibold">— OR CREATE NEW —</div>
-
-      <div class="bg-slate-900/80 border border-slate-700/60 rounded-2xl p-4 space-y-3">
-        <label class="block text-xs font-semibold text-slate-300">New Profile Name</label>
-        <div class="flex gap-2">
-          <input type="text" id="newUserNameInput" placeholder="e.g. Sarah" class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
-          <button id="createProfileBtn" class="bg-slate-700 hover:bg-slate-600 text-emerald-400 border border-slate-600 font-bold px-4 py-2 rounded-xl text-xs transition-colors">
-            Create
-          </button>
-        </div>
-      </div>
     </div>
 
-    <!-- VIEW 2: Meal Capture & Dashboard -->
-    <div id="mainDashboardView" class="hidden space-y-5">
-      
-      <!-- User Bar -->
-      <div class="flex items-center justify-between bg-slate-900/90 border border-slate-700/60 rounded-2xl p-3.5">
-        <div>
-          <span class="text-[10px] text-slate-400 uppercase font-semibold">Active User</span>
-          <p id="activeUserLabel" class="text-base font-bold text-emerald-400 capitalize">--</p>
+    <!-- SECTION 2: Active User Bar (Card 1) -->
+    <section id="userBarCard" class="hidden bg-violet-950/20 backdrop-blur-xl border border-purple-500/20 rounded-2xl px-4 py-3 shadow-lg flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-full bg-purple-600/30 border border-purple-500/40 flex items-center justify-center text-xs font-black text-purple-300">
+          👤
         </div>
-        <button id="switchUserBtn" class="text-xs text-slate-400 hover:text-slate-200 underline">
-          Switch User
+        <div>
+          <span class="text-[10px] text-slate-300 font-semibold uppercase tracking-wider block leading-none">Active Profile</span>
+          <span id="activeUserLabel" class="text-sm font-bold text-emerald-400 capitalize">--</span>
+        </div>
+      </div>
+      <button id="switchUserBtn" class="text-xs text-purple-400 hover:text-purple-300 font-medium px-2.5 py-1 rounded-lg bg-purple-950/40 border border-purple-500/20 transition-colors">
+        Switch
+      </button>
+    </section>
+
+    <!-- SECTION 3: Calorie & Macro Target Dashboard (Card 2) -->
+    <section id="statsCard" class="hidden bg-violet-950/20 backdrop-blur-xl border border-purple-500/20 rounded-3xl p-5 shadow-xl shadow-purple-950/20 space-y-4">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Daily Target</span>
+        <button id="editGoalBtn" class="text-[11px] font-semibold text-purple-400 hover:text-purple-300 bg-purple-950/40 px-2.5 py-1 rounded-full border border-purple-500/20 transition-colors">
+          Goal: <span id="goalLabel">2000</span> kcal ✎
         </button>
       </div>
 
-      <!-- Hidden Native File Pickers -->
+      <!-- Center Progress Ring -->
+      <div class="flex items-center justify-center gap-6 py-1">
+        <div class="relative w-32 h-32 flex items-center justify-center">
+          <svg class="w-32 h-32 -rotate-90" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="50" class="text-purple-800/20" stroke-width="10" stroke="currentColor" fill="transparent" />
+            <circle 
+              id="calorieProgressCircle" 
+              cx="60" 
+              cy="60" 
+              r="50" 
+              class="text-emerald-400 transition-all duration-700 ease-out" 
+              stroke-width="10" 
+              stroke-linecap="round" 
+              stroke="currentColor" 
+              fill="transparent" 
+            />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span id="consumedCalories" class="text-2xl font-black text-slate-100">0</span>
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">consumed</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col justify-center space-y-2 text-xs">
+          <div>
+            <p class="text-[10px] uppercase font-semibold text-slate-400 tracking-wider">Remaining</p>
+            <p id="remainingCalories" class="text-base font-bold text-purple-300">2000 kcal</p>
+          </div>
+          <div>
+            <p class="text-[10px] uppercase font-semibold text-slate-400 tracking-wider">Logged Today</p>
+            <p id="todayMealCount" class="text-sm font-semibold text-slate-200">0 meals</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Macro Split -->
+      <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800/80 text-center">
+        <div class="bg-slate-950/40 border border-slate-800/60 p-2 rounded-2xl">
+          <p class="text-[9px] text-slate-400 uppercase font-semibold">Protein</p>
+          <p id="todayProtein" class="font-bold text-rose-400 text-xs mt-0.5">0g</p>
+        </div>
+        <div class="bg-slate-950/40 border border-slate-800/60 p-2 rounded-2xl">
+          <p class="text-[9px] text-slate-400 uppercase font-semibold">Carbs</p>
+          <p id="todayCarbs" class="font-bold text-amber-400 text-xs mt-0.5">0g</p>
+        </div>
+        <div class="bg-slate-950/40 border border-slate-800/60 p-2 rounded-2xl">
+          <p class="text-[9px] text-slate-400 uppercase font-semibold">Fat</p>
+          <p id="todayFat" class="font-bold text-cyan-400 text-xs mt-0.5">0g</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: Capture & Scan Actions (Card 3) -->
+    <section id="scannerCard" class="hidden bg-violet-950/20 backdrop-blur-xl border border-purple-500/20 rounded-3xl p-5 shadow-xl shadow-purple-950/20 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Log New Meal</h2>
+      </div>
+
+      <!-- Hidden Native File Inputs -->
       <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden">
       <input type="file" id="galleryInput" accept="image/*" class="hidden">
 
-      <!-- Preview Window -->
-      <div class="border-2 border-dashed border-slate-700 rounded-2xl p-3 text-center bg-slate-900/40 min-h-[140px] flex items-center justify-center relative overflow-hidden">
-        <div id="uploadPrompt" class="text-slate-500 text-xs">No food photo selected</div>
-        <img id="imagePreview" class="hidden w-full h-44 object-cover rounded-xl" alt="Preview">
-      </div>
-
-      <!-- Dual Action Buttons -->
       <div class="grid grid-cols-2 gap-3">
-        <button id="cameraBtn" class="bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 border border-slate-600 transition-all">
-          <span>📷 Take Photo</span>
+        <button id="cameraBtn" class="flex flex-col items-center justify-center p-4 rounded-2xl bg-purple-500/20 hover:bg-purple-600/30 border border-purple-500/30 transition-all group">
+          <span class="text-2xl mb-1 group-hover:scale-110 transition-transform">📸</span>
+          <span class="text-xs font-semibold text-purple-200">Take Photo</span>
         </button>
-        <button id="galleryBtn" class="bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 border border-slate-600 transition-all">
-          <span>📁 Upload Image</span>
+        <button id="galleryBtn" class="flex flex-col items-center justify-center p-4 rounded-2xl bg-purple-500/20 hover:bg-purple-600/30 border border-purple-500/30 transition-all group">
+          <span class="text-2xl mb-1 group-hover:scale-110 transition-transform">🖼️</span>
+          <span class="text-xs font-semibold text-purple-200">Upload Gallery</span>
         </button>
       </div>
 
-      <!-- Analyze Button -->
-      <button id="scanBtn" disabled class="w-full bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-700 disabled:text-slate-500 text-slate-950 font-bold py-3 rounded-xl transition-all text-xs shadow-lg shadow-emerald-500/10">
-        Analyze Meal
-      </button>
+      <!-- Preview & Submit Trigger -->
+      <div id="imagePreviewContainer" class="hidden flex flex-col items-center gap-3 pt-2">
+        <div class="relative w-full max-h-52 overflow-hidden rounded-2xl border border-purple-500/40 shadow-inner">
+          <img id="imagePreview" src="#" alt="Preview" class="w-full h-full object-cover">
+          <button id="cancelPreviewBtn" class="absolute top-2 right-2 bg-slate-950/80 text-slate-300 p-1.5 rounded-full text-xs hover:bg-slate-900 border border-slate-700">✕</button>
+        </div>
+        <button id="scanBtn" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3.5 rounded-2xl text-sm transition-all shadow-lg shadow-emerald-950/50">
+          Analyze & Log Meal
+        </button>
+      </div>
+    </section>
 
-      <!-- Scan Result Card (Auto-saved) -->
-      <div id="resultBox" class="hidden bg-slate-900 border border-slate-700 rounded-2xl p-4 space-y-3">
-        <div class="flex justify-between items-center border-b border-slate-800 pb-2">
-          <div>
+    <!-- SECTION 5: Scanned Result Card (Card 4) -->
+    <section id="resultCard" class="hidden bg-violet-950/20 backdrop-blur-xl border border-emerald-500/30 rounded-3xl p-5 shadow-xl shadow-emerald-950/20 space-y-3">
+      <div class="flex items-center justify-between">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Scanned Dish</span>
+        <!-- <span class="text-[10px] text-slate-400">Auto-saved to log</span> -->
+      </div>
+      <div class="flex justify-between items-baseline">
+        <div>
             <h3 id="dishName" class="text-sm font-bold text-emerald-400">--</h3>
-            <span id="saveStatus" class="text-[10px] text-emerald-500 font-medium">✓ Auto-saved to history</span>
+            <span id="saveStatus" class="text-[10px] text-emerald-500 font-medium">✓ Saved to history</span>
           </div>
-          <span id="calories" class="text-xs font-bold bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded-md">0 kcal</span>
+        <span id="calories" class="text-xl font-black text-emerald-400">420 kcal</span>
+      </div>
+      <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800 text-center text-xs">
+        <div class="bg-slate-950/40 p-2 rounded-xl border border-slate-800/50">
+          <p class="text-[9px] uppercase text-slate-400">Protein</p>
+          <p id="protein" class="font-bold text-rose-400 mt-0.5">38g</p>
         </div>
-
-        <div class="grid grid-cols-3 gap-2 text-center text-xs">
-          <div class="bg-slate-800/60 p-2 rounded-lg"><p class="text-[10px] text-slate-500 uppercase">Protein</p><p id="protein" class="font-bold text-rose-400">0g</p></div>
-          <div class="bg-slate-800/60 p-2 rounded-lg"><p class="text-[10px] text-slate-500 uppercase">Carbs</p><p id="carbs" class="font-bold text-amber-400">0g</p></div>
-          <div class="bg-slate-800/60 p-2 rounded-lg"><p class="text-[10px] text-slate-500 uppercase">Fat</p><p id="fat" class="font-bold text-cyan-400">0g</p></div>
+        <div class="bg-slate-950/40 p-2 rounded-xl border border-slate-800/50">
+          <p class="text-[9px] uppercase text-slate-400">Carbs</p>
+          <p id="carbs" class="font-bold text-amber-400 mt-0.5">12g</p>
+        </div>
+        <div class="bg-slate-950/40 p-2 rounded-xl border border-slate-800/50">
+          <p class="text-[9px] uppercase text-slate-400">Fat</p>
+          <p id="fat" class="font-bold text-cyan-400 mt-0.5">8g</p>
         </div>
       </div>
+    </section>
 
-      <!-- Show Entire History Trigger -->
+    <!-- SECTION 6: History & Past Meals (Card 5) -->
+    <section id="historyCard" class="hidden bg-violet-950/20 backdrop-blur-xl border border-purple-500/20 rounded-3xl p-5 shadow-xl shadow-purple-950/20 space-y-4">
       <button id="showHistoryBtn" class="w-full border border-slate-700 hover:bg-slate-800/60 text-slate-300 font-semibold py-2.5 rounded-xl text-xs transition-colors">
         📜 Show Entire Meal History
       </button>
 
-      <!-- History List Modal/Container -->
       <div id="historyContainer" class="hidden border-t border-slate-700/60 pt-4 space-y-2">
         <h4 class="text-xs font-bold text-slate-300">Complete Logged Meals</h4>
         <div id="historyList" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
       </div>
+    </section>
 
-    </div>
-
-  </div>
+  </main>
 
   <script src="app.js"></script>
 </body>

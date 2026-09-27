@@ -21,29 +21,29 @@ const db = createClient({
   authToken: process.env.TURSO_AUTH_TOKEN,
 });
 
-// Ensure tables exist matching your schema
-async function initDb() {
-  await db.execute(`
-    CREATE TABLE IF NOT EXISTS users (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT UNIQUE NOT NULL,
-      created_at TEXT DEFAULT CURRENT_TIMESTAMP
-    );
-  `);
-  await db.execute(`
-    CREATE TABLE IF NOT EXISTS user_history (
-      user_name TEXT,
-      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-      dish_name TEXT,
-      calories INTEGER,
-      protein INTEGER,
-      carbs INTEGER,
-      fat INTEGER,
-      CONSTRAINT username_foreignkey FOREIGN KEY (user_name) REFERENCES users(name)
-    );
-  `);
-}
-initDb().catch(console.error);
+// // Ensure tables exist matching your schema
+// async function initDb() {
+//   await db.execute(`
+//     CREATE TABLE IF NOT EXISTS users (
+//       id INTEGER PRIMARY KEY AUTOINCREMENT,
+//       name TEXT UNIQUE NOT NULL,
+//       created_at TEXT DEFAULT CURRENT_TIMESTAMP
+//     );
+//   `);
+//   await db.execute(`
+//     CREATE TABLE IF NOT EXISTS user_history (
+//       user_name TEXT,
+//       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+//       dish_name TEXT,
+//       calories INTEGER,
+//       protein INTEGER,
+//       carbs INTEGER,
+//       fat INTEGER,
+//       CONSTRAINT username_foreignkey FOREIGN KEY (user_name) REFERENCES users(name)
+//     );
+//   `);
+// }
+// initDb().catch(console.error);
 
 // Helper for exponential delay with jitter
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -82,33 +82,59 @@ async function callGeminiWithBackoff(ai, requestConfig, maxRetries = 3, initialD
   }
 }
 
-// 1. Get all profiles
+// GET /api/users - Return user list along with their goals
 app.get('/api/users', async (req, res) => {
   try {
-    const result = await db.execute('SELECT name FROM users ORDER BY name ASC');
-    res.json(result.rows.map(r => r.name));
+    const result = await db.execute('SELECT name, COALESCE(daily_calorie_goal, 2000) AS daily_calorie_goal FROM users ORDER BY name ASC');
+    // Returns array of objects: [{ name: "Alex", daily_calorie_goal: 2200 }, ...]
+    res.json(result.rows);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to fetch profiles' });
+    console.error('Fetch users error:', err);
+    res.status(500).json({ error: 'Failed to load users' });
   }
 });
 
-// 2. Create new profile
+// POST /api/users - Create new user with optional default goal
 app.post('/api/users', async (req, res) => {
-  const { name } = req.body;
-  if (!name || !name.trim()) return res.status(400).json({ error: 'Name is required' });
+  const { name, daily_calorie_goal } = req.body;
+  if (!name || !name.trim()) {
+    return res.status(400).json({ error: 'User name is required' });
+  }
 
-  const trimmed = name.trim().toLowerCase();
+  const cleanName = name.trim();
+  const goal = Number(daily_calorie_goal) > 0 ? Number(daily_calorie_goal) : 2000;
+
   try {
     await db.execute({
-      sql: 'INSERT INTO users (name) VALUES (?)',
-      args: [trimmed],
+      sql: 'INSERT INTO users (name, daily_calorie_goal) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET daily_calorie_goal = excluded.daily_calorie_goal',
+      args: [cleanName, goal],
     });
-    res.status(201).json({ name: trimmed });
+    res.json({ name: cleanName, daily_calorie_goal: goal });
   } catch (err) {
-    if (err.message?.includes('UNIQUE')) {
-      return res.status(409).json({ error: 'Profile name already exists' });
-    }
-    res.status(500).json({ error: 'Failed to create user' });
+    console.error('Create user error:', err);
+    res.status(500).json({ error: 'Failed to save user' });
+  }
+});
+
+// PATCH /api/users/:name/goal - Update calorie goal for active profile
+app.patch('/api/users/:name/goal', async (req, res) => {
+  const { name } = req.params;
+  const { goal } = req.body;
+
+  const numericGoal = Number(goal);
+  if (!numericGoal || numericGoal <= 0) {
+    return res.status(400).json({ error: 'Valid positive integer goal is required' });
+  }
+
+  try {
+    await db.execute({
+      sql: 'UPDATE users SET daily_calorie_goal = ? WHERE name = ?',
+      args: [numericGoal, name],
+    });
+    res.json({ success: true, name: name, daily_calorie_goal: numericGoal });
+  } catch (err) {
+    console.error('Update goal error:', err);
+    res.status(500).json({ error: 'Failed to update calorie goal' });
   }
 });
 
@@ -187,7 +213,7 @@ app.get('/api/history/:username', async (req, res) => {
             FROM user_history 
             WHERE user_name = ? 
             ORDER BY created_at DESC`,
-      args: [username.toLowerCase()],
+      args: [username],
     });
     res.json(result.rows);
   } catch (err) {
