@@ -156,8 +156,8 @@ switchUserBtn.addEventListener('click', () => {
   historyCard.classList.add('hidden');
   resultCard.classList.add('hidden');
 
-  wheelModal.classList.remove('hidden');
-  fetchUsers();
+  activateWheelModal();
+  //fetchUsers();
 });
 
 // 3. Edit & Persist Daily Calorie Goal to Database
@@ -551,6 +551,10 @@ window.addEventListener('DOMContentLoaded', () => {
 
 // Open Wheel Modal
 openPickerBtn?.addEventListener('click', () => {
+  activateWheelModal();
+});
+
+function activateWheelModal() {
   if (usersCache.length === 0) return alert('No profiles found. Create one first!');
   renderWheelItems();
   wheelModal.classList.remove('hidden');
@@ -559,7 +563,7 @@ openPickerBtn?.addEventListener('click', () => {
   setTimeout(() => {
     updateWheelTransforms();
   }, 50);
-});
+}
 
 // Close Modal on Confirm
 confirmWheelBtn?.addEventListener('click', () => {
